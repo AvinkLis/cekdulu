@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CekDulu — check a Solana token before you swap</title>
+<meta name="description" content="Paste a Solana token address and get a plain-language pre-swap safety check powered by CoinGecko onchain data: liquidity, mint/freeze authority, holder concentration, pool age and sell pressure.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%2314f195'/><path d='M30 52l14 14 26-30' stroke='%230b1220' stroke-width='11' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">✓</span><div><strong>CekDulu</strong><small data-i18n="tagline">Check before you swap · Solana</small></div></div>
+  <div class="top-actions">
+    <button id="langToggle" class="ghost" type="button">Bahasa Indonesia</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1 data-i18n="heroTitle">Someone sent you a token?<br>Check it before you swap.</h1>
+    <p class="sub" data-i18n="heroSub">Paste a Solana token address. CekDulu reads live CoinGecko onchain data — liquidity, who can print or freeze it, how concentrated holders are, pool age and sell pressure — and explains it in plain language. No wallet connection, no signing, read-only.</p>
+
+    <form id="checkForm" class="checkbar">
+      <input id="address" type="text" spellcheck="false" autocomplete="off"
+             placeholder="Paste Solana token mint address…" data-i18n-ph="placeholder" aria-label="Solana token address">
+      <button class="primary" type="submit" data-i18n="checkBtn">Check token</button>
+    </form>
+    <div class="examples">
+      <span data-i18n="tryLabel">Try:</span>
+      <button type="button" class="chip" data-addr="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
+      <button type="button" class="chip" data-addr="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</button>
+      <button type="button" class="chip" data-addr="So11111111111111111111111111111111111111112">Wrapped SOL</button>
+      <button type="button" class="chip" data-addr="Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump">Pippin</button>
+    </div>
+    <div id="recent" class="recent" hidden></div>
+    <p id="status" class="status" role="status"></p>
+
+    <div id="byok" class="byok" hidden>
+      <p data-i18n="byokText">This is the static demo. Paste your own CoinGecko API key to run checks — it stays in this browser tab (session storage) and is sent only to CoinGecko. Judges: your Analyst hackathon key works here.</p>
+      <form id="byokForm" class="checkbar">
+        <input id="byokKey" type="password" autocomplete="off" placeholder="CG-…" aria-label="CoinGecko API key">
+        <button class="primary" type="submit" data-i18n="byokBtn">Use my key</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="trendingWrap" class="card" hidden>
+    <h2 data-i18n="trendingTitle">Trending Solana pools right now</h2>
+    <p class="muted" data-i18n="trendingSub">Tap one to run the same check people skip before buying the hype.</p>
+    <div id="trending" class="trending"></div>
+    <p class="attrib">Data by CoinGecko API</p>
+  </section>
+
+  <section id="result" hidden>
+    <div class="card verdict">
+      <div class="token-head">
+        <img id="tImg" alt="" width="52" height="52">
+        <div>
+          <h2><span id="tName"></span> <span id="tSymbol" class="muted"></span></h2>
+          <p class="addr"><code id="tAddr"></code>
+            <button id="copyAddr" class="ghost small" type="button" data-i18n="copy">Copy</button>
+            <a id="solscan" target="_blank" rel="noopener">Solscan ↗</a>
+            <button id="shareBtn" class="ghost small" type="button" data-i18n="share">Copy check link</button>
+          </p>
+        </div>
+        <div class="scorebox">
+          <div id="scoreNum" class="score-num">–</div>
+          <div class="muted small" data-i18n="scoreLabel">check score / 100</div>
+          <div id="grade" class="grade"></div>
+        </div>
+      </div>
+      <p id="summary" class="summary"></p>
+      <div class="scorebar"><div id="scoreFill"></div></div>
+      <p class="muted small" id="checkedAt"></p>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3 data-i18n="whyTitle">Why this score — every flag, explained</h3>
+        <ul id="flags" class="flags"></ul>
+        <p class="attrib">Data by CoinGecko API</p>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <h3 data-i18n="numbersTitle">The numbers</h3>
+          <dl id="stats" class="stats"></dl>
+          <h4 data-i18n="concTitle">Who holds it?</h4>
+          <div id="concBar" class="concbar"></div>
+          <div id="concLegend" class="legend"></div>
+          <p class="attrib">Data by CoinGecko API</p>
+        </div>
+
+        <div class="card">
+          <h3 data-i18n="swapTitle">“What if I swap this much?”</h3>
+          <p class="muted" data-i18n="swapSub">Rough price-impact estimate against the deepest pool. Thin liquidity means your own buy moves the price — and your exit, too.</p>
+          <label class="swaplabel"><span data-i18n="swapAmount">Swap amount (USD)</span>
+            <input id="swapAmt" type="number" min="1" step="10" value="100">
+          </label>
+          <input id="swapRange" type="range" min="10" max="10000" step="10" value="100">
+          <p id="swapOut" class="swapout"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 data-i18n="poolsTitle">Top pools</h3>
+      <div class="tablewrap"><table id="poolsTable">
+        <thead><tr>
+          <th data-i18n="colPool">Pool</th><th>DEX</th>
+          <th data-i18n="colLiq">Liquidity</th><th data-i18n="colVol">Volume 24h</th>
+          <th data-i18n="colTx">Buys / sells 24h</th><th data-i18n="colAge">Pool created</th>
+          <th data-i18n="colChange">Price 24h</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="attrib">Data by CoinGecko API</p>
+    </div>
+
+    <div class="card" id="holdersCard">
+      <h3 data-i18n="holdersTitle">Top holders</h3>
+      <div class="tablewrap"><table id="holdersTable">
+        <thead><tr><th>#</th><th data-i18n="colWallet">Wallet</th><th data-i18n="colShare">Share</th><th data-i18n="colValue">Value</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="attrib">Data by CoinGecko API</p>
+    </div>
+
+    <div class="card compare">
+      <h3 data-i18n="compareTitle">Compare with another token</h3>
+      <form id="compareForm" class="checkbar">
+        <input id="compareAddr" type="text" spellcheck="false" autocomplete="off" data-i18n-ph="placeholder" placeholder="Paste Solana token mint address…">
+        <button class="primary" type="submit" data-i18n="compareBtn">Compare</button>
+      </form>
+      <div id="compareOut" class="compare-out"></div>
+    </div>
+  </section>
+
+  <section class="card how">
+    <h2 data-i18n="howTitle">How the score works</h2>
+    <p data-i18n="howText">Start at 100. Deduct for things that hurt real buyers: a live mint authority (−25), freeze authority (−20), honeypot signal (−40), thin liquidity (up to −30), top-10 holders owning most of the supply (up to −20), very few holders, a brand-new pool, heavy sell pressure, wild 24h swings and a low CoinGecko GT Score. Every deduction is listed above the score — nothing is a black box. It is a checklist, not financial advice: a high score never makes a token “safe”, and always verify the mint address from the project's official channels.</p>
+  </section>
+</main>
+
+<footer>
+  <p><strong>CekDulu</strong> · <span data-i18n="footerBuilt">Built during the Long Tail Hackathon (Superteam × CoinGecko), 1–15 Dec 2026.</span></p>
+  <p class="muted">Data by CoinGecko API · Solana onchain data · Read-only — CekDulu never asks you to connect a wallet or sign anything.</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
